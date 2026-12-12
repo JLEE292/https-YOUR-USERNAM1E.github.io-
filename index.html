@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#080b22"><meta name="description" content="Run through neon cities, dodge obstacles, collect coins and unlock characters in NEON DASH DELUXE."><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><title>NEON DASH DELUXE</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b22;color:#fff;font-family:Arial,sans-serif;touch-action:none}
+#game{display:block;width:100vw;height:100dvh}
+#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:6px;pointer-events:none;font-weight:900;text-shadow:0 2px 8px #000;z-index:2}
+.pill{background:#111936dd;border:1px solid #43eaff88;border-radius:13px;padding:8px 10px;font-size:12px}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#050817c9;padding:18px;z-index:5;overflow:auto}
+.panel{width:min(440px,100%);max-height:94dvh;overflow:auto;text-align:center;background:linear-gradient(160deg,#17234a,#0b1029);border:1px solid #42eaff99;border-radius:24px;padding:24px 20px;box-shadow:0 0 40px #00d9ff33}
+h1{font-size:clamp(38px,12vw,58px);line-height:.9;margin:0 0 10px;color:#65f4ff;text-shadow:0 0 22px #00d9ff}
+h2{margin:8px 0;color:#74efff}p{color:#d9e5ff;line-height:1.4}.muted{font-size:12px;color:#9eb2df}
+button{border:1px solid #69eaff88;border-radius:13px;padding:12px 14px;background:linear-gradient(90deg,#00d9ff,#8b5cff);color:#061024;font-size:15px;font-weight:900;margin:5px;min-width:105px}
+button.secondary{background:#18254b;color:#e7f5ff}button:disabled{opacity:.4}
+.row{display:flex;justify-content:center;flex-wrap:wrap;gap:4px}
+.card{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;vertical-align:top;width:30%;min-width:92px;min-height:94px;margin:4px;padding:9px 5px;border:1px solid #5beaff66;border-radius:14px;background:#101b3d;color:#fff;font-size:12px}
+.card.selected{border:2px solid #66f3ff;box-shadow:0 0 16px #00dfff55}
+.card .emoji{font-size:28px}.card small{color:#a9c5e9;margin-top:4px}
+#controls{position:fixed;bottom:15px;left:0;right:0;display:flex;justify-content:center;gap:10px;pointer-events:none;z-index:3}
+.ctrl{pointer-events:auto;width:72px;height:56px;border-radius:16px;border:1px solid #67edff88;background:#101b3dcc;color:white;font-size:18px;font-weight:bold;min-width:0}
+.hidden{display:none!important}
+#loading{position:fixed;inset:0;z-index:10;background:radial-gradient(circle,#17275a,#050817 70%);display:flex;align-items:center;justify-content:center;text-align:center}
+.loaderIcon{width:120px;height:120px;margin:0 auto 20px;border-radius:30px;border:3px solid #50efff;box-shadow:0 0 30px #00dfff88;display:grid;place-items:center;font-size:64px;background:#101b45}
+.bar{height:8px;width:210px;border-radius:8px;background:#26345f;margin:18px auto;overflow:hidden}.bar span{display:block;height:100%;width:0;background:#4af1ff;animation:load 1.2s ease-out forwards}
+@keyframes load{to{width:100%}}
+</style></head><body>
+<div id="loading"><div><div class="loaderIcon">🏃</div><h1>NEON DASH</h1><div class="bar"><span></span></div><p class="muted">LOADING NEON CITY...</p></div></div>
+<canvas id="game"></canvas>
+<div id="hud" class="hidden"><div class="pill">SCORE <span id="score">0</span></div><div class="pill">🪙 <span id="coins">0</span></div><div class="pill">BEST <span id="best">0</span></div></div>
+<div id="controls" class="hidden"><button class="ctrl" id="left">◀</button><button class="ctrl" id="jump">⬆ JUMP</button><button class="ctrl" id="right">▶</button></div>
+<div id="overlay"><div class="panel" id="panel"><h1>NEON<br>DASH</h1><p>Dash through neon cities, dodge barriers, collect coins and unlock runners!</p><div class="row"><button id="play">START RUN</button><button class="secondary" id="shop">COIN SHOP</button></div><div class="row"><button class="secondary" id="cities">CITIES</button><button class="secondary" id="sound">🔊 SOUND ON</button></div><p class="muted">Swipe left/right to switch lanes • Swipe up to jump</p></div></div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d'),overlay=document.getElementById('overlay'),panel=document.getElementById('panel');
+const hud=document.getElementById('hud'),controls=document.getElementById('controls');
+const scoreEl=document.getElementById('score'),coinsEl=document.getElementById('coins'),bestEl=document.getElementById('best');
+let W,H,dpr,run=false,last=0,score=0,coins=Number(localStorage.ndCoins||0),best=Number(localStorage.ndBest||0),speed=330,spawn=0,objects=[],lane=1,jumpT=0,city=0,soundOn=true,audio=null;
+let selected=localStorage.ndRunner||'starter';let unlocked=JSON.parse(localStorage.ndUnlocked||'["starter"]');let unlockedCities=JSON.parse(localStorage.ndCities||'[0]');
+const runners=[
+{id:'starter',name:'Street Rookie',emoji:'🏃',price:0,body:'#8b5cff'},
+{id:'skater',name:'Neon Skater',emoji:'🛹',price:80,body:'#18c9e8'},
+{id:'ninja',name:'Shadow Ninja',emoji:'🥷',price:160,body:'#30364f'},
+{id:'robot',name:'Cyber Bot',emoji:'🤖',price:250,body:'#d7e4ef'},
+{id:'flame',name:'Fire Runner',emoji:'🔥',price:400,body:'#ff633e'},
+{id:'alien',name:'Space Alien',emoji:'👽',price:600,body:'#56df8b'}
+];
+const cities=[
+{name:'Neon Downtown',sky:['#080d2b','#171747'],road:'#11152d',glow:'#1ceaff',price:0,emoji:'🌃'},
+{name:'Sunset Boulevard',sky:['#32134b','#ed7655'],road:'#35203c',glow:'#ffb15c',price:150,emoji:'🌇'},
+{name:'Cyber Forest',sky:['#041e27','#12604d'],road:'#092c2b',glow:'#55ffb1',price:250,emoji:'🌲'},
+{name:'Frozen Future',sky:['#071a38','#4779a8'],road:'#172b49',glow:'#a5eaff',price:350,emoji:'❄️'}
+];
+function save(){localStorage.ndCoins=coins;localStorage.ndBest=best;localStorage.ndRunner=selected;localStorage.ndUnlocked=JSON.stringify(unlocked);localStorage.ndCities=JSON.stringify(unlockedCities)}
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;c.style.width=W+'px';c.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+function tone(freq,dur,type='sine',vol=.04){if(!soundOn)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=freq;g.gain.value=vol;o.connect(g);g.connect(audio.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.stop(audio.currentTime+dur)}catch(e){}}
+function beepCoin(){tone(880,.08,'sine',.045);setTimeout(()=>tone(1200,.09,'sine',.03),65)}
+function menu(){run=false;hud.classList.add('hidden');controls.classList.add('hidden');overlay.classList.remove('hidden');panel.innerHTML=`<h1>NEON<br>DASH</h1><p>Dash through neon cities, dodge barriers, collect coins and unlock runners!</p><h2>🪙 ${coins} COINS</h2><div class="row"><button id="play">START RUN</button><button class="secondary" id="shop">COIN SHOP</button></div><div class="row"><button class="secondary" id="cities">CITIES</button><button class="secondary" id="sound">${soundOn?'🔊 SOUND ON':'🔇 SOUND OFF'}</button></div><p class="muted">Swipe left/right to switch lanes • Swipe up to jump</p>`;document.getElementById('play').onclick=start;document.getElementById('shop').onclick=shop;document.getElementById('cities').onclick=cityMenu;document.getElementById('sound').onclick=()=>{soundOn=!soundOn;menu()}}
+function shop(){overlay.classList.remove('hidden');panel.innerHTML=`<h2>🪙 RUNNER SHOP</h2><p>You have ${coins} coins. Unlock a character and select it!</p><div>${runners.map(r=>{let own=unlocked.includes(r.id);return `<button class="card ${selected===r.id?'selected':''}" data-runner="${r.id}"><span class="emoji">${r.emoji}</span><b>${r.name}</b><small>${own?(selected===r.id?'SELECTED':'UNLOCKED'):'🪙 '+r.price}</small></button>`}).join('')}</div><button class="secondary" id="back">BACK</button>`;panel.querySelectorAll('[data-runner]').forEach(b=>b.onclick=()=>{let r=runners.find(x=>x.id===b.dataset.runner);if(unlocked.includes(r.id)){selected=r.id;save();shop()}else if(coins>=r.price){coins-=r.price;unlocked.push(r.id);selected=r.id;save();shop()}else{b.querySelector('small').textContent='NEED MORE COINS'}});document.getElementById('back').onclick=menu}
+function cityMenu(){overlay.classList.remove('hidden');panel.innerHTML=`<h2>🌆 CITY SELECT</h2><p>Choose your running world.</p><div>${cities.map((v,i)=>{let own=unlockedCities.includes(i);return `<button class="card ${city===i?'selected':''}" data-city="${i}"><span class="emoji">${v.emoji}</span><b>${v.name}</b><small>${own?(city===i?'SELECTED':'UNLOCKED'):'🪙 '+v.price}</small></button>`}).join('')}</div><button class="secondary" id="back">BACK</button>`;panel.querySelectorAll('[data-city]').forEach(b=>b.onclick=()=>{let i=+b.dataset.city,v=cities[i];if(unlockedCities.includes(i)){city=i;cityMenu()}else if(coins>=v.price){coins-=v.price;unlockedCities.push(i);city=i;save();cityMenu()}else b.querySelector('small').textContent='NEED MORE COINS'});document.getElementById('back').onclick=menu}
+function start(){score=0;speed=330;spawn=.5;objects=[];lane=1;jumpT=0;run=true;last=performance.now();overlay.classList.add('hidden');hud.classList.remove('hidden');controls.classList.remove('hidden');tone(520,.12);requestAnimationFrame(loop)}
+function end(){run=false;coins+=Math.floor(score/90);best=Math.max(best,Math.floor(score));save();bestEl.textContent=best;controls.classList.add('hidden');overlay.classList.remove('hidden');panel.innerHTML=`<h1>RUN<br>OVER</h1><h2>Score: ${Math.floor(score)}</h2><p>🪙 Coins collected: ${Math.floor(score/90)}<br>Total coins: ${coins}<br>Best: ${best}</p><button id="again">RUN AGAIN</button><button class="secondary" id="home">MAIN MENU</button>`;document.getElementById('again').onclick=start;document.getElementById('home').onclick=menu;tone(150,.4,'sawtooth',.035)}
+function laneX(l,y){let p=(y-H*.28)/(H-H*.28);return W/2+(l-1)*(W*.22)*(.25+.75*p)}
+function rounded(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke()}}
+function background(t){let v=cities[city],g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,v.sky[0]);g.addColorStop(1,v.sky[1]);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+for(let i=0;i<18;i++){let bw=W/18+2,bh=45+((i*47)%95);ctx.fillStyle=i%2?'#101b45':'#171a43';ctx.fillRect(i*bw,H*.28-bh,bw-3,bh);for(let y=H*.28-bh+10;y<H*.27;y+=15)for(let x=i*bw+7;x<(i+1)*bw-5;x+=13){ctx.fillStyle=v.glow+'77';ctx.fillRect(x,y,4,5)}}
+ctx.beginPath();ctx.moveTo(W*.34,H*.28);ctx.lineTo(W*.66,H*.28);ctx.lineTo(W*.98,H);ctx.lineTo(W*.02,H);ctx.closePath();ctx.fillStyle=v.road;ctx.fill();ctx.strokeStyle=v.glow;ctx.lineWidth=3;ctx.shadowColor=v.glow;ctx.shadowBlur=12;ctx.beginPath();ctx.moveTo(W*.34,H*.28);ctx.lineTo(W*.02,H);ctx.moveTo(W*.66,H*.28);ctx.lineTo(W*.98,H);ctx.stroke();ctx.shadowBlur=0;
+let off=t*speed*.65%90;for(let l=0;l<2;l++)for(let i=0;i<9;i++){let p=((i*90+off)%810)/810,y=H*.28+p*(H-H*.28),x=W/2+(l-.5)*W*.22*(.25+.75*p);ctx.fillStyle='#9ab7d988';ctx.fillRect(x-2,y,4+p*3,8+p*24)}}
+function player(){let y=H*.79,x=laneX(lane,y),lift=jumpT>0?Math.sin((1-jumpT/.72)*Math.PI)*H*.16:0,r=runners.find(a=>a.id===selected);ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(x,y+20,26,9,0,0,Math.PI*2);ctx.fill();ctx.save();ctx.translate(x,y-lift);rounded(-17,-4,13,34,6,'#253d86');rounded(5,-4,13,34,6,'#253d86');rounded(-21,24,22,10,5,'#4af2ff');rounded(3,24,22,10,5,'#4af2ff');rounded(-22,-54,44,55,12,r.body,'#c5faff');ctx.beginPath();ctx.arc(0,-69,17,0,Math.PI*2);ctx.fillStyle='#e8b38e';ctx.fill();ctx.beginPath();ctx.arc(0,-75,17,Math.PI,Math.PI*2);ctx.fillStyle='#17152d';ctx.fill();ctx.restore()}
+function object(o){let p=(o.y-H*.28)/(H-H*.28),x=laneX(o.lane,o.y),s=.35+p*.9;if(o.type==='coin'){ctx.save();ctx.translate(x,o.y);ctx.scale(s,s);ctx.shadowColor='#ffe45e';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.fillStyle='#ffd83d';ctx.fill();ctx.strokeStyle='#fff2a0';ctx.lineWidth=4;ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle='#9b6500';ctx.font='bold 15px Arial';ctx.textAlign='center';ctx.fillText('$',0,5);ctx.restore()}else{let w=(o.type==='barrier'?48:62)*s,h=(o.type==='barrier'?32:58)*s;rounded(x-w/2,o.y-h,w,h,8,o.type==='barrier'?'#ff4f8b':'#ff7a38','#ffd4e4')}}
+function spawnObj(){let l=Math.floor(Math.random()*3),type=Math.random()<.38?'coin':Math.random()<.5?'barrier':'block';objects.push({lane:l,y:H*.28-30,type,hit:false})}
+function loop(now){if(!run)return;let dt=Math.min((now-last)/1000,.035);last=now;score+=dt*speed*.055;speed+=dt*5;spawn-=dt;if(spawn<=0){spawn=Math.max(.48,1.05-(speed-330)/900)+Math.random()*.25;spawnObj();if(Math.random()<.3)objects.push({lane:Math.floor(Math.random()*3),y:H*.28-150,type:'coin',hit:false})}if(jumpT>0)jumpT=Math.max(0,jumpT-dt);
+for(let o of objects){o.y+=speed*dt;if(!o.hit&&o.lane===lane&&o.y>H*.75-22&&o.y<H*.82+22){if(o.type==='coin'){o.hit=true;coins++;save();coinsEl.textContent=coins;beepCoin()}else if(!(o.type==='barrier'&&jumpT>.15)){end();return}}}objects=objects.filter(o=>o.y<H+80&&!o.hit);scoreEl.textContent=Math.floor(score);bestEl.textContent=best;coinsEl.textContent=coins;background(now/1000);objects.sort((a,b)=>a.y-b.y).forEach(object);player();requestAnimationFrame(loop)}
+function move(d){if(run)lane=Math.max(0,Math.min(2,lane+d))}function jump(){if(run&&jumpT<=0){jumpT=.72;tone(440,.09,'triangle')}}
+document.getElementById('left').onclick=()=>move(-1);document.getElementById('right').onclick=()=>move(1);document.getElementById('jump').onclick=jump;
+let sx=0,sy=0;c.addEventListener('touchstart',e=>{sx=e.changedTouches[0].clientX;sy=e.changedTouches[0].clientY},{passive:true});c.addEventListener('touchend',e=>{if(!run)return;let dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>25)move(dx>0?1:-1);else if(dy<-20)jump()},{passive:true});
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')move(-1);if(e.key==='ArrowRight'||e.key==='d')move(1);if(e.key==='ArrowUp'||e.key===' ')jump()});
+setTimeout(()=>document.getElementById('loading').classList.add('hidden'),1250);
+bestEl.textContent=best;coinsEl.textContent=coins;background(0);player();menu();
+})();
+</script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));}</script></body></html>

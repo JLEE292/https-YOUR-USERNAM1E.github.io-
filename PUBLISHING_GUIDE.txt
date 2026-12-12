@@ -1,0 +1,28 @@
+NEON DASH DELUXE — PWA PACKAGE
+
+This folder now includes the PWA files PWABuilder needs: index.html, manifest.webmanifest, service-worker.js, and 192/512 PNG icons.
+
+STEP A — HOST IT OVER HTTPS
+1. Extract this ZIP on your Android phone.
+2. Create a GitHub account or sign in at https://github.com.
+3. Create a new PUBLIC repository named YOUR-GITHUB-USERNAME.github.io (replace with your actual GitHub username). This makes the site publish at the domain root, which is helpful for the Android verification file later.
+4. In the repository, choose Add file > Upload files. Upload every file from this folder (not the containing folder itself). Commit the upload.
+5. Open repository Settings > Pages. Under Build and deployment, choose Deploy from a branch; select main and /(root), then Save.
+6. Wait for GitHub Pages to publish. Your site address will look like https://YOUR-USERNAME.github.io/ . Open it and test the game.
+
+STEP B — CREATE THE ANDROID PACKAGE
+1. Open https://www.pwabuilder.com/ and paste the published HTTPS website address.
+2. Let it inspect the PWA. Fix any warnings it identifies before packaging.
+3. Choose Package for stores > Android > Generate Package. Select the Google Play option.
+4. Use a unique package ID, e.g. com.yourstudio.neondashdeluxe (replace yourstudio with a name you control). Choose a NEW signing key for a first release. Save the generated signing files securely.
+5. Download the package ZIP. It should contain an .aab file and an assetlinks.json file.
+6. In your GitHub repository, create a folder named .well-known and put assetlinks.json inside it. Commit the file. The expected address is https://YOUR-USERNAME.github.io/.well-known/assetlinks.json when the host is your GitHub Pages root. Confirm the exact host and path shown by PWABuilder.
+
+STEP C — GOOGLE PLAY
+- A Google Play Console account owner must be 18 or older. The one-time registration fee is currently US$25.
+- New personal accounts generally need a closed test with at least 12 opted-in testers for 14 continuous days before applying for production access. Check current Console requirements.
+- Complete store listing, privacy policy, app content, data safety, target audience, and testing forms honestly.
+- Upload the AAB to a testing track first. Test it on Android before requesting production access.
+
+IMPORTANT
+This ZIP is a PWA-ready source package, not an AAB. PWABuilder must package it after it is hosted on HTTPS. Never lose the signing key. A web update changes the game content served by the TWA, but changing native package settings requires a new app bundle.
